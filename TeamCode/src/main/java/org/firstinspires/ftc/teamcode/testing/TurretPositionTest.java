@@ -28,7 +28,7 @@ public class TurretPositionTest extends LinearOpMode {
 
     // Turret calibration
     private static final double TURRET_MIN = 0.22;
-    private static final double TURRET_MAX = 0.83;
+    private static final double TURRET_MAX = 0.829;
     private static final double TURRET_CENTER = 0.53;
 
     // Based on the assumption that the two endpoints
