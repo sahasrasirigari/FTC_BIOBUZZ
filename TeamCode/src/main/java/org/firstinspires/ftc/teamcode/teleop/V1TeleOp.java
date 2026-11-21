@@ -6,7 +6,6 @@ import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.IMU;
-import com.qualcomm.robotcore.hardware.Servo;
 
 import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
 
@@ -24,8 +23,8 @@ public class V1TeleOp extends LinearOpMode {
     private DcMotor booster;
     private DcMotor flywheel;
 
-    // Turret servo
-    private Servo turret1;
+    // Turret motor
+    private DcMotor turret;
 
     // IMU
     private IMU imu;
@@ -35,18 +34,16 @@ public class V1TeleOp extends LinearOpMode {
     private boolean previousLeftTrigger = false;
 
     // Turret configuration
-    private double turretPosition = 0.53;
+    private double turretPower = 1.0;
 
-    private static final double TURRET_CENTER = 0.53;
-    private static final double TURRET_RIGHT_LIMIT = 0.22;
-    private static final double TURRET_WRAP_POSITION = 0.83;
-
-    private static final double TURRET_STEP = 0.0025;
+    private static final double TURRET_POWER_STEP = 0.10;
+    private static final double TURRET_MIN_POWER = 0.10;
+    private static final double TURRET_MAX_POWER = 1.0;
 
     // Motor powers
     private static final double INTAKE_POWER = 1.0;
     private static final double BOOSTER_POWER = 1.0;
-    private static final double FLYWHEEL_POWER = 0.65;
+    private static final double FLYWHEEL_POWER = 0.55;
 
     // Drive speed
     private static final double DRIVE_SPEED = 1.0;
@@ -67,7 +64,7 @@ public class V1TeleOp extends LinearOpMode {
         booster = hardwareMap.get(DcMotor.class, "booster");
         flywheel = hardwareMap.get(DcMotor.class, "flywheel");
 
-        turret1 = hardwareMap.get(Servo.class, "turret1");
+        turret = hardwareMap.get(DcMotor.class, "turret");
 
         imu = hardwareMap.get(IMU.class, "imu");
 
@@ -85,6 +82,9 @@ public class V1TeleOp extends LinearOpMode {
         booster.setDirection(DcMotor.Direction.FORWARD);
         flywheel.setDirection(DcMotor.Direction.FORWARD);
 
+        // Turret direction
+        turret.setDirection(DcMotor.Direction.FORWARD);
+
         frontLeft.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
         frontRight.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
         backLeft.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
@@ -94,17 +94,14 @@ public class V1TeleOp extends LinearOpMode {
         booster.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
         flywheel.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
 
+        turret.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
+
         frontLeft.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
         frontRight.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
         backLeft.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
         backRight.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
 
-        // =========================================
-        // TURRET INITIALIZATION
-        // =========================================
-
-        turretPosition = TURRET_CENTER;
-        turret1.setPosition(TURRET_CENTER);
+        turret.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
 
         // =========================================
         // IMU CONFIGURATION
@@ -213,41 +210,34 @@ public class V1TeleOp extends LinearOpMode {
             flywheel.setPower(FLYWHEEL_POWER);
 
             // =====================================
-            // 6. TURRET SERVO CONTROL
+            // 6. TURRET MOTOR POWER ADJUSTMENT
             // =====================================
 
-            // D-pad right: decrease servo position
-            if (gamepad1.dpad_right) {
-
-                turretPosition -= TURRET_STEP;
-
-                // Wrap right limit to opposite side
-                if (turretPosition < TURRET_RIGHT_LIMIT) {
-                    turretPosition = TURRET_WRAP_POSITION;
-                }
+            if (gamepad1.dpad_up) {
+                turretPower += TURRET_POWER_STEP;
+            } else if (gamepad1.dpad_down) {
+                turretPower -= TURRET_POWER_STEP;
             }
 
-            // D-pad left: increase servo position
-            else if (gamepad1.dpad_left) {
-
-                turretPosition += TURRET_STEP;
-
-                // Wrap opposite side to right limit
-                if (turretPosition > TURRET_WRAP_POSITION) {
-                    turretPosition = TURRET_RIGHT_LIMIT;
-                }
-            }
-
-            // Keep position within valid servo range
-            turretPosition = Math.max(
-                    0.0,
-                    Math.min(1.0, turretPosition)
+            turretPower = Math.max(
+                    TURRET_MIN_POWER,
+                    Math.min(TURRET_MAX_POWER, turretPower)
             );
 
-            turret1.setPosition(turretPosition);
+            // =====================================
+            // 7. TURRET ROTATION CONTROL
+            // =====================================
+
+            if (gamepad1.dpad_right) {
+                turret.setPower(turretPower);
+            } else if (gamepad1.dpad_left) {
+                turret.setPower(-turretPower);
+            } else {
+                turret.setPower(0);
+            }
 
             // =====================================
-            // 7. IMU HEADING RESET
+            // 8. IMU HEADING RESET
             // =====================================
 
             if (gamepad1.x) {
@@ -258,7 +248,7 @@ public class V1TeleOp extends LinearOpMode {
                     .getYaw(AngleUnit.DEGREES);
 
             // =====================================
-            // 8. TELEMETRY
+            // 9. TELEMETRY
             // =====================================
 
             telemetry.addLine("===== V1 TELEOP =====");
@@ -276,8 +266,8 @@ public class V1TeleOp extends LinearOpMode {
 
             telemetry.addData("Flywheel", "RUNNING");
 
-            telemetry.addData("Turret Position",
-                    "%.4f", turretPosition);
+            telemetry.addData("Turret Power",
+                    "%.0f%%", turretPower * 100);
 
             telemetry.addData("Turret Direction",
                     gamepad1.dpad_right ? "RIGHT"
@@ -303,5 +293,6 @@ public class V1TeleOp extends LinearOpMode {
         intake.setPower(0);
         booster.setPower(0);
         flywheel.setPower(0);
+        turret.setPower(0);
     }
 }
