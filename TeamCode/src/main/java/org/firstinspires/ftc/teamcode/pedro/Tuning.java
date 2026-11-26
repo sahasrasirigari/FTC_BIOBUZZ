@@ -40,16 +40,28 @@ public class Tuning {
 
     @Tuner
     public static Procedure tests() {
+
         return new Tests(
-                hardwareMap -> new Mecanum(
-                        hardwareMap,
-                        Constants.drivetrainConfig
-                ),
-                hardwareMap -> new PinpointLocalizer(
-                        hardwareMap,
-                        Constants.localizerConfig
-                ),
-                () -> new Foresight(Constants.foresightConfig)
+                hardwareMap -> {
+                    return new Mecanum(
+                            hardwareMap,
+                            Constants.drivetrainConfig
+                    );
+                },
+
+                hardwareMap -> {
+                    return new PinpointLocalizer(
+                            hardwareMap,
+                            Constants.localizerConfig
+                    );
+                },
+
+                () -> {
+                    Foresight algorithm =
+                            new Foresight(Constants.foresightConfig);
+
+                    return algorithm;
+                }
         );
     }
 }

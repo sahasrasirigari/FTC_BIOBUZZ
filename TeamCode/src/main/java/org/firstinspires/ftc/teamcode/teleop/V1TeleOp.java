@@ -1,59 +1,110 @@
 
 package org.firstinspires.ftc.teamcode.teleop;
 
-import com.qualcomm.hardware.rev.RevHubOrientationOnRobot;
+import com.qualcomm.hardware.gobilda.GoBildaPinpointDriver;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.DcMotor;
-import com.qualcomm.robotcore.hardware.IMU;
+import com.qualcomm.robotcore.hardware.DcMotorEx;
+import com.qualcomm.robotcore.hardware.PIDFCoefficients;
+import com.qualcomm.robotcore.hardware.Servo;
 
 import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
 
 @TeleOp(name = "V1TeleOp", group = "Competition")
 public class V1TeleOp extends LinearOpMode {
 
-    // Drivetrain motors
+    // ==============================
+    // DRIVETRAIN
+    // ==============================
+
     private DcMotor frontLeft;
     private DcMotor frontRight;
     private DcMotor backLeft;
     private DcMotor backRight;
 
-    // Mechanism motors
+    // ==============================
+    // MECHANISMS
+    // ==============================
+
     private DcMotor intake;
     private DcMotor booster;
-    private DcMotor flywheel;
+    private DcMotorEx flywheel;
 
-    // Turret motor
-    private DcMotor turret;
+    // ==============================
+    // TURRET
+    // ==============================
 
-    // IMU
-    private IMU imu;
+    private DcMotorEx turret;
 
-    // Intake state
-    private boolean intakeRunning = false;
+    // ==============================
+    // PINPOINT
+    // ==============================
+
+    private GoBildaPinpointDriver pinpoint;
+
+    // ==============================
+    // FLOWER SERVO
+    // ==============================
+
+    private Servo flower;
+
+    private static final double FLOWER_START_POSITION = 0.5;
+    private static final double FLOWER_STEP = 0.1;
+
+    private static final double FLOWER_MIN_POSITION = 0.0;
+    private static final double FLOWER_MAX_POSITION = 1.0;
+
+    private double flowerPosition = FLOWER_START_POSITION;
+
+    private boolean previousY = false;
+    private boolean previousA = false;
+
+    // ==============================
+    // FLYWHEEL PIDF SETTINGS
+    // ==============================
+
+    private static final double FLYWHEEL_TICKS_PER_REV = 28.0;
+
+    private static final double FLYWHEEL_TARGET_RPM = 2800.0;
+
+    private static final double FLYWHEEL_TARGET_TPS =
+            FLYWHEEL_TARGET_RPM * FLYWHEEL_TICKS_PER_REV / 60.0;
+
+    private static final double FLYWHEEL_P = 100.0;
+    private static final double FLYWHEEL_I = 0.0;
+    private static final double FLYWHEEL_D = 0.0;
+    private static final double FLYWHEEL_F = 12.7;
+
+    // ==============================
+    // TURRET SETTINGS
+    // ==============================
+
+    private static final double TURRET_POWER = 1.0;
+
+    private static final double MOTOR_TICKS_PER_REV = 384.5;
+    private static final double TURRET_GEAR_RATIO = 2.75;
+
+    private static final double TURRET_TICKS_PER_REV =
+            MOTOR_TICKS_PER_REV * TURRET_GEAR_RATIO;
+
+    private static final double TURRET_ANGLE_SIGN = 1.0;
+
+    private boolean turretWasMoving = false;
+
+    // ==============================
+    // INTAKE SETTINGS
+    // ==============================
+
+    private boolean intakeOn = false;
     private boolean previousLeftTrigger = false;
-
-    // Turret configuration
-    private double turretPower = 1.0;
-
-    private static final double TURRET_POWER_STEP = 0.10;
-    private static final double TURRET_MIN_POWER = 0.10;
-    private static final double TURRET_MAX_POWER = 1.0;
-
-    // Motor powers
-    private static final double INTAKE_POWER = 1.0;
-    private static final double BOOSTER_POWER = 1.0;
-    private static final double FLYWHEEL_POWER = 0.55;
-
-    // Drive speed
-    private static final double DRIVE_SPEED = 1.0;
 
     @Override
     public void runOpMode() {
 
-        // =========================================
-        // HARDWARE INITIALIZATION
-        // =========================================
+        // ==============================
+        // HARDWARE MAPPING
+        // ==============================
 
         frontLeft = hardwareMap.get(DcMotor.class, "front_left");
         frontRight = hardwareMap.get(DcMotor.class, "front_right");
@@ -62,15 +113,22 @@ public class V1TeleOp extends LinearOpMode {
 
         intake = hardwareMap.get(DcMotor.class, "intake");
         booster = hardwareMap.get(DcMotor.class, "booster");
-        flywheel = hardwareMap.get(DcMotor.class, "flywheel");
 
-        turret = hardwareMap.get(DcMotor.class, "turret");
+        flywheel = hardwareMap.get(DcMotorEx.class, "flywheel");
+        turret = hardwareMap.get(DcMotorEx.class, "turret");
 
-        imu = hardwareMap.get(IMU.class, "imu");
+        // goBILDA Pinpoint
+        pinpoint = hardwareMap.get(
+                GoBildaPinpointDriver.class,
+                "pinpoint"
+        );
 
-        // =========================================
-        // MOTOR CONFIGURATION
-        // =========================================
+        // Flower positional servo
+        flower = hardwareMap.get(Servo.class, "flower");
+
+        // ==============================
+        // MOTOR DIRECTIONS
+        // ==============================
 
         frontLeft.setDirection(DcMotor.Direction.REVERSE);
         backLeft.setDirection(DcMotor.Direction.REVERSE);
@@ -81,9 +139,11 @@ public class V1TeleOp extends LinearOpMode {
         intake.setDirection(DcMotor.Direction.REVERSE);
         booster.setDirection(DcMotor.Direction.FORWARD);
         flywheel.setDirection(DcMotor.Direction.FORWARD);
-
-        // Turret direction
         turret.setDirection(DcMotor.Direction.FORWARD);
+
+        // ==============================
+        // MOTOR MODES
+        // ==============================
 
         frontLeft.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
         frontRight.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
@@ -92,9 +152,35 @@ public class V1TeleOp extends LinearOpMode {
 
         intake.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
         booster.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
-        flywheel.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
 
-        turret.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
+        flywheel.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
+
+        // ==============================
+        // FLYWHEEL PIDF CONFIGURATION
+        // ==============================
+
+        PIDFCoefficients flywheelPIDF = new PIDFCoefficients(
+                FLYWHEEL_P,
+                FLYWHEEL_I,
+                FLYWHEEL_D,
+                FLYWHEEL_F
+        );
+
+        flywheel.setPIDFCoefficients(
+                DcMotor.RunMode.RUN_USING_ENCODER,
+                flywheelPIDF
+        );
+
+        // ==============================
+        // TURRET ENCODER RESET
+        // ==============================
+
+        turret.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);
+        turret.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
+
+        // ==============================
+        // ZERO POWER BEHAVIOR
+        // ==============================
 
         frontLeft.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
         frontRight.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
@@ -103,43 +189,45 @@ public class V1TeleOp extends LinearOpMode {
 
         turret.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
 
-        // =========================================
-        // IMU CONFIGURATION
-        // =========================================
+        // ==============================
+        // FLOWER INITIALIZATION
+        // ==============================
 
-        RevHubOrientationOnRobot orientation =
-                new RevHubOrientationOnRobot(
-                        RevHubOrientationOnRobot.LogoFacingDirection.LEFT,
-                        RevHubOrientationOnRobot.UsbFacingDirection.FORWARD
-                );
+        flowerPosition = FLOWER_START_POSITION;
+        flower.setPosition(flowerPosition);
 
-        imu.initialize(new IMU.Parameters(orientation));
-        imu.resetYaw();
+        // ==============================
+        // PINPOINT INITIALIZATION
+        // ==============================
 
-        // =========================================
-        // TELEMETRY
-        // =========================================
+        // The Pinpoint has its own onboard IMU.
+        // Keep the robot stationary during its IMU calibration.
+
+        // ==============================
+        // FLYWHEEL STARTUP
+        // ==============================
+
+        flywheel.setVelocity(FLYWHEEL_TARGET_TPS);
 
         telemetry.addLine("V1TeleOp Initialized");
-        telemetry.addLine("Waiting for START...");
+        telemetry.addData("Flywheel Target RPM", FLYWHEEL_TARGET_RPM);
+        telemetry.addData("Flower Position", "%.2f", flowerPosition);
+        telemetry.addLine("Flower: Y = Up, A = Down");
+        telemetry.addLine("Turret: Hold D-pad to move");
+        telemetry.addLine("Heading: Pinpoint IMU");
         telemetry.update();
 
         waitForStart();
 
-        if (isStopRequested()) return;
-
-        // Flywheel automatically starts
-        flywheel.setPower(FLYWHEEL_POWER);
-
-        // =========================================
-        // MAIN TELEOP LOOP
-        // =========================================
+        // ==============================
+        // MAIN CONTROL LOOP
+        // ==============================
 
         while (opModeIsActive()) {
 
-            // =====================================
-            // 1. MECANUM DRIVETRAIN
-            // =====================================
+            // ==============================
+            // DRIVETRAIN
+            // ==============================
 
             double y = -gamepad1.right_stick_y;
             double x = gamepad1.right_stick_x;
@@ -162,128 +250,249 @@ public class V1TeleOp extends LinearOpMode {
             double backRightPower =
                     (y + x - rx) / denominator;
 
-            frontLeft.setPower(frontLeftPower * DRIVE_SPEED);
-            backLeft.setPower(backLeftPower * DRIVE_SPEED);
+            frontLeft.setPower(frontLeftPower);
+            backLeft.setPower(backLeftPower);
+            frontRight.setPower(frontRightPower);
+            backRight.setPower(backRightPower);
 
-            frontRight.setPower(frontRightPower * DRIVE_SPEED);
-            backRight.setPower(backRightPower * DRIVE_SPEED);
-
-            // =====================================
-            // 2. INTAKE TOGGLE
-            // =====================================
+            // ==============================
+            // INTAKE TOGGLE
+            // ==============================
 
             boolean leftTriggerPressed =
                     gamepad1.left_trigger > 0.5;
 
             if (leftTriggerPressed && !previousLeftTrigger) {
-                intakeRunning = !intakeRunning;
+                intakeOn = !intakeOn;
             }
 
             previousLeftTrigger = leftTriggerPressed;
 
-            // =====================================
-            // 3. INTAKE / OUTTAKE CONTROL
-            // =====================================
-
             if (gamepad1.left_bumper) {
-                intake.setPower(-INTAKE_POWER);
-            } else if (intakeRunning) {
-                intake.setPower(INTAKE_POWER);
+                intake.setPower(-1.0);
+            } else if (intakeOn) {
+                intake.setPower(1.0);
             } else {
                 intake.setPower(0);
             }
 
-            // =====================================
-            // 4. BOOSTER CONTROL
-            // =====================================
+            // ==============================
+            // BOOSTER
+            // ==============================
 
             if (gamepad1.right_trigger > 0.5) {
-                booster.setPower(BOOSTER_POWER);
+                booster.setPower(1.0);
             } else {
                 booster.setPower(0);
             }
 
-            // =====================================
-            // 5. FLYWHEEL CONTROL
-            // =====================================
+            // ==============================
+            // FLYWHEEL VELOCITY CONTROL
+            // ==============================
 
-            flywheel.setPower(FLYWHEEL_POWER);
+            flywheel.setVelocity(FLYWHEEL_TARGET_TPS);
 
-            // =====================================
-            // 6. TURRET MOTOR POWER ADJUSTMENT
-            // =====================================
+            double flywheelCurrentTPS = flywheel.getVelocity();
 
-            if (gamepad1.dpad_up) {
-                turretPower += TURRET_POWER_STEP;
-            } else if (gamepad1.dpad_down) {
-                turretPower -= TURRET_POWER_STEP;
+            double flywheelCurrentRPM =
+                    flywheelCurrentTPS * 60.0 / FLYWHEEL_TICKS_PER_REV;
+
+            double flywheelError =
+                    FLYWHEEL_TARGET_TPS - flywheelCurrentTPS;
+
+            // ==============================
+            // TURRET CONTROLS
+            // ==============================
+
+            boolean turretRight = gamepad1.dpad_right;
+            boolean turretLeft = gamepad1.dpad_left;
+
+            if (turretRight || turretLeft) {
+
+                if (turret.getMode() != DcMotor.RunMode.RUN_USING_ENCODER) {
+                    turret.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
+                }
+
+                if (turretRight && !turretLeft) {
+                    turret.setPower(-TURRET_POWER);
+                }
+                else if (turretLeft && !turretRight) {
+                    turret.setPower(TURRET_POWER);
+                }
+                else {
+                    turret.setPower(0);
+                }
+
+                turretWasMoving = true;
+
+            } else {
+
+                if (turretWasMoving) {
+
+                    int stoppingPosition = turret.getCurrentPosition();
+
+                    turret.setTargetPosition(stoppingPosition);
+                    turret.setMode(DcMotor.RunMode.RUN_TO_POSITION);
+                    turret.setPower(1.0);
+
+                    turretWasMoving = false;
+                }
             }
 
-            turretPower = Math.max(
-                    TURRET_MIN_POWER,
-                    Math.min(TURRET_MAX_POWER, turretPower)
+            // ==============================
+            // FLOWER SERVO CONTROLS
+            // ==============================
+
+            boolean yPressed = gamepad1.y;
+            boolean aPressed = gamepad1.a;
+
+            // Y: Increase position by 0.1
+            if (yPressed && !previousY && !aPressed) {
+
+                flowerPosition += FLOWER_STEP;
+
+            }
+
+            // A: Decrease position by 0.1
+            else if (aPressed && !previousA && !yPressed) {
+
+                flowerPosition -= FLOWER_STEP;
+
+            }
+
+            // Keep servo position between 0.0 and 1.0
+            flowerPosition = Math.max(
+                    FLOWER_MIN_POSITION,
+                    Math.min(FLOWER_MAX_POSITION, flowerPosition)
             );
 
-            // =====================================
-            // 7. TURRET ROTATION CONTROL
-            // =====================================
+            flower.setPosition(flowerPosition);
 
-            if (gamepad1.dpad_right) {
-                turret.setPower(turretPower);
-            } else if (gamepad1.dpad_left) {
-                turret.setPower(-turretPower);
-            } else {
-                turret.setPower(0);
-            }
+            previousY = yPressed;
+            previousA = aPressed;
 
-            // =====================================
-            // 8. IMU HEADING RESET
-            // =====================================
+            // ==============================
+            // PINPOINT HEADING
+            // ==============================
 
+            // Update Pinpoint readings each loop
+            pinpoint.update();
+
+            // X resets the Pinpoint heading reference
             if (gamepad1.x) {
-                imu.resetYaw();
+                pinpoint.setHeading(0, AngleUnit.DEGREES);
             }
 
-            double heading = imu.getRobotYawPitchRollAngles()
-                    .getYaw(AngleUnit.DEGREES);
+            double heading = pinpoint.getHeading(AngleUnit.DEGREES);
 
-            // =====================================
-            // 9. TELEMETRY
-            // =====================================
+            // ==============================
+            // TURRET ENCODER CALCULATIONS
+            // ==============================
 
-            telemetry.addLine("===== V1 TELEOP =====");
+            int turretTicks = turret.getCurrentPosition();
 
-            telemetry.addData("Heading", "%.2f degrees", heading);
+            double motorRotations =
+                    turretTicks / MOTOR_TICKS_PER_REV;
 
-            telemetry.addData("Intake",
-                    intakeRunning ? "ON" : "OFF");
+            double turretRotations =
+                    (turretTicks / TURRET_TICKS_PER_REV)
+                            * TURRET_ANGLE_SIGN;
 
-            telemetry.addData("Outtake Override",
-                    gamepad1.left_bumper ? "ACTIVE" : "INACTIVE");
+            double turretDegrees = turretRotations * 360.0;
 
-            telemetry.addData("Booster",
-                    gamepad1.right_trigger > 0.5 ? "ON" : "OFF");
+            double turretHeading =
+                    ((turretDegrees % 360.0) + 360.0) % 360.0;
 
-            telemetry.addData("Flywheel", "RUNNING");
+            double motorVelocityTPS = turret.getVelocity();
 
-            telemetry.addData("Turret Power",
-                    "%.0f%%", turretPower * 100);
+            double motorRPM =
+                    motorVelocityTPS * 60.0 / MOTOR_TICKS_PER_REV;
 
-            telemetry.addData("Turret Direction",
-                    gamepad1.dpad_right ? "RIGHT"
-                            : gamepad1.dpad_left ? "LEFT" : "STOPPED");
+            double turretRPM =
+                    (motorRPM / TURRET_GEAR_RATIO)
+                            * TURRET_ANGLE_SIGN;
+
+            double turretDegreesPerSecond =
+                    turretRPM * 6.0;
+
+            // ==============================
+            // TELEMETRY
+            // ==============================
+
+            telemetry.addLine("===== DRIVETRAIN =====");
 
             telemetry.addData("Front Left", "%.2f", frontLeftPower);
             telemetry.addData("Front Right", "%.2f", frontRightPower);
             telemetry.addData("Back Left", "%.2f", backLeftPower);
             telemetry.addData("Back Right", "%.2f", backRightPower);
 
+            telemetry.addLine("===== MECHANISMS =====");
+
+            telemetry.addData("Intake", intakeOn ? "ON" : "OFF");
+            telemetry.addData("Outtake Override", gamepad1.left_bumper);
+            telemetry.addData(
+                    "Booster",
+                    gamepad1.right_trigger > 0.5 ? "ON" : "OFF"
+            );
+
+            telemetry.addData("Flywheel Target RPM", "%.1f", FLYWHEEL_TARGET_RPM);
+            telemetry.addData("Flywheel Current RPM", "%.1f", flywheelCurrentRPM);
+            telemetry.addData("Flywheel Target TPS", "%.2f", FLYWHEEL_TARGET_TPS);
+            telemetry.addData("Flywheel Current TPS", "%.2f", flywheelCurrentTPS);
+            telemetry.addData("Flywheel Error TPS", "%.2f", flywheelError);
+
+            telemetry.addData("Flywheel P", FLYWHEEL_P);
+            telemetry.addData("Flywheel I", FLYWHEEL_I);
+            telemetry.addData("Flywheel D", FLYWHEEL_D);
+            telemetry.addData("Flywheel F", FLYWHEEL_F);
+
+            telemetry.addLine("===== TURRET =====");
+
+            telemetry.addData(
+                    "Turret Status",
+                    turretWasMoving ? "MANUAL MOVEMENT" : "POSITION HOLD"
+            );
+
+            telemetry.addData("Turret Power", TURRET_POWER);
+            telemetry.addData("Encoder Ticks", turretTicks);
+
+            telemetry.addData("Motor Rotations", "%.3f", motorRotations);
+            telemetry.addData("Turret Rotations", "%.3f", turretRotations);
+
+            telemetry.addData("Total Turret Degrees", "%.2f", turretDegrees);
+            telemetry.addData("Turret Heading", "%.2f", turretHeading);
+
+            telemetry.addData("Motor RPM", "%.2f", motorRPM);
+            telemetry.addData("Turret RPM", "%.2f", turretRPM);
+
+            telemetry.addData(
+                    "Turret Degrees/Second",
+                    "%.2f",
+                    turretDegreesPerSecond
+            );
+
+            telemetry.addData(
+                    "Turret Ticks/Revolution",
+                    "%.2f",
+                    TURRET_TICKS_PER_REV
+            );
+
+            telemetry.addLine("===== FLOWER SERVO =====");
+
+            telemetry.addData("Flower Position", "%.2f", flowerPosition);
+            telemetry.addData("Flower Up (Y)", "Increase by 0.1");
+            telemetry.addData("Flower Down (A)", "Decrease by 0.1");
+
+            telemetry.addLine("===== PINPOINT IMU =====");
+
+            telemetry.addData("Robot Heading", "%.2f°", heading);
+
             telemetry.update();
         }
 
-        // =========================================
+        // ==============================
         // STOP ALL MOTORS
-        // =========================================
+        // ==============================
 
         frontLeft.setPower(0);
         frontRight.setPower(0);
