@@ -69,11 +69,11 @@ public class Constants {
 
                 // Encoder directions
                 c.xPodDirection.set(
-                        GoBildaPinpointDriver.EncoderDirection.FORWARD
+                        GoBildaPinpointDriver.EncoderDirection.REVERSED
                 );
 
                 c.yPodDirection.set(
-                        GoBildaPinpointDriver.EncoderDirection.REVERSED
+                        GoBildaPinpointDriver.EncoderDirection.FORWARD
                 );
 
                 c.globalDistanceUnit.set(DistanceUnit.INCH);
@@ -103,8 +103,8 @@ public class Constants {
                 c.linearBrakeCoefficients.set(Matrix.diag(0.012637093114200255, 0.030409264610592214));
                 c.quadraticBrakeCoefficients.set(Matrix.diag(-2.4939920372857032E-5, -3.0521733075134937E-4));
 
-                c.maxAchievableForwardVelocity.set(76.8544061467121);
-                c.maxAchievableStrafeVelocity.set(63.0118123314531);
+                c.maxAchievableForwardVelocity.set(76.8544061467121); //actual number is 76.8544061467121
+                c.maxAchievableStrafeVelocity.set(63.0118123314531); //actual number is 63.0118123314531
                 c.naturalForwardDeceleration.set(24.930245735773177);
                 c.naturalStrafeDeceleration.set(75.49249306321586);
             }

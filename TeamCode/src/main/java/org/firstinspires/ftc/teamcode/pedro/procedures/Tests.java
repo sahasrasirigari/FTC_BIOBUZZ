@@ -1,6 +1,10 @@
 package org.firstinspires.ftc.teamcode.pedro.procedures;
 
 
+import com.pedropathing.api.PoseFactory;
+import com.pedropathing.follower.Follower;
+import com.pedropathing.math.Pose;
+import com.pedropathing.paths.Path;
 import com.pedropathing.algorithm.Algorithm;
 import com.pedropathing.drivetrain.DrivePowers;
 import com.pedropathing.drivetrain.Drivetrain;
@@ -289,10 +293,11 @@ class TestsLocalization extends TuningOpMode<Boolean> {
 
     @Override
     public Boolean runTuningOpMode() throws InterruptedException {
+        Pose customPose = new Pose(70.75, 70.75, 0);
         Localizer localizer = localizerFunction.apply(hardwareMap);
         Drivetrain drivetrain = drivetrainFunction.apply(hardwareMap);
 
-        localizer.setPose(Pose.zero());
+        localizer.setPose(customPose);
 
         Thread.sleep(1000);
         waitForStart();
