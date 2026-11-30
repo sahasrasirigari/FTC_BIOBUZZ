@@ -86,10 +86,10 @@ public class Constants {
     // =========================================
     public static ForesightConfig foresightConfig = new ForesightConfig(
             c -> {
-                Controller primaryTranslationalForward = Controller.proportional(0.34816309007761004);
-                Controller secondaryTranslationalForward = Controller.proportional(0.1286369586945726);
-                Controller primaryTranslationalLateral = Controller.proportional(0.6714293661630777);
-                Controller secondaryTranslationalLateral = Controller.proportional(0.24807520987417062);
+                Controller primaryTranslationalForward = Controller.proportional(0.0); //0.34816309007761004
+                Controller secondaryTranslationalForward = Controller.proportional(0.0); //0.1286369586945726
+                Controller primaryTranslationalLateral = Controller.proportional(0.0); //0.6714293661630777
+                Controller secondaryTranslationalLateral = Controller.proportional(0.0); //0.24807520987417062
 
                 c.forwardTranslational.set(Controller.piecewise(secondaryTranslationalForward).put(2.5, primaryTranslationalForward));
                 c.strafeTranslational.set(Controller.piecewise(secondaryTranslationalLateral).put(2.5, primaryTranslationalLateral));
@@ -103,8 +103,8 @@ public class Constants {
                 c.linearBrakeCoefficients.set(Matrix.diag(0.012637093114200255, 0.030409264610592214));
                 c.quadraticBrakeCoefficients.set(Matrix.diag(-2.4939920372857032E-5, -3.0521733075134937E-4));
 
-                c.maxAchievableForwardVelocity.set(76.8544061467121); //actual number is 76.8544061467121
-                c.maxAchievableStrafeVelocity.set(63.0118123314531); //actual number is 63.0118123314531
+                c.maxAchievableForwardVelocity.set(38.0); //actual number is 76.8544061467121
+                c.maxAchievableStrafeVelocity.set(31.5); //actual number is 63.0118123314531
                 c.naturalForwardDeceleration.set(24.930245735773177);
                 c.naturalStrafeDeceleration.set(75.49249306321586);
             }

@@ -12,9 +12,9 @@ import com.qualcomm.robotcore.hardware.PIDFCoefficients;
 import com.qualcomm.robotcore.util.ElapsedTime;
 import com.qualcomm.robotcore.hardware.Servo;
 import static com.pedropathing.api.Paths.line;
-import com.qualcomm.hardware.limelightvision.LLResult;
+/*import com.qualcomm.hardware.limelightvision.LLResult;
 import com.qualcomm.hardware.limelightvision.LLResultTypes;
-import com.qualcomm.hardware.limelightvision.Limelight3A;
+import com.qualcomm.hardware.limelightvision.Limelight3A;*/
 
 import java.util.List;
 
@@ -31,7 +31,7 @@ public class RedPedropath extends OpMode {
     private DcMotorEx flywheel;
     private DcMotorEx booster;
     private DcMotor turret;
-    private Limelight3A limelight;
+  //  private Limelight3A limelight;
 
     //===================================================================================
     private Servo flower;
@@ -46,7 +46,7 @@ public class RedPedropath extends OpMode {
     private static final double FLYWHEEL_TARGET_TPS =
             FLYWHEEL_TARGET_RPM * FLYWHEEL_TICKS_PER_REV / 60.0;
     //==============================
-    private static final double FLYWHEEL_P = 100.0;
+    private static final double FLYWHEEL_P = 170.0;
     private static final double FLYWHEEL_I = 0.0;
     private static final double FLYWHEEL_D = 0.0;
     private static final double FLYWHEEL_F = 12.7;
@@ -59,7 +59,7 @@ public class RedPedropath extends OpMode {
     private static final double TURRET_ANGLE_SIGN = 1.0;
     private boolean turretWasMoving = false;
     //===================================================================================
-    private static final int APRILTAG_PIPELINE = 0;
+    /*private static final int APRILTAG_PIPELINE = 0;
 
     private static final int[] CLUSTER_IDS = {30, 31, 32, 33, 34, 35, 36, 37};
 
@@ -67,7 +67,7 @@ public class RedPedropath extends OpMode {
     private static final double LIMELIGHT_MIN_POWER = 0.12;
     private static final double LIMELIGHT_MAX_POWER = 0.4;
 
-    private static final double AIM_TOLERANCE_DEG = 1.0;
+    private static final double AIM_TOLERANCE_DEG = 1.0;*/
     //===================================================================================
     private double intakeVelocity = -0.8;
     private int ballsShot = 0;
@@ -94,19 +94,22 @@ public class RedPedropath extends OpMode {
             p.of(21.38, 45.00, 3.14);
 
     private final Pose pickUpBallsFlower =
-            p.of(8.65, 45.00, 3.14); //check these coordinates
+            p.of(8.65, 45.50, 3.14); //check these coordinates
 
     private final Pose moveToShootPoseTwo =
             p.of(26.97,106.33,3.14);
 
     private final Pose shootPoseTwo =
-            p.of(55.00, 136.06, 4.7);
+            p.of(54.00, 136.06, 4.7);
 
     private final Pose turnPoseTwo =
-            p.of(45.00, 117.95, 1.57);
+            p.of(40.50, 117.95, 1.57);
+
+    private final Pose moveToFlowerTwo =
+            p.of(40.50, 123.48,1.57); //stop before going into flower two
 
     private final Pose pickUpBallsFlowerTwo =
-            p.of(45.00, 128.53, 1.57); //check these coordinates
+            p.of(42.50, 129, 1.57); //check these coordinates
 
     private final Pose turnPoseFour =
             p.of(7.00, 115.91, 1.57); //check these coordinates
@@ -150,7 +153,8 @@ public class RedPedropath extends OpMode {
         DRIVE_TURNPOSSTART_MOVETOSHOOTPOSETWO,
         DRIVE_MOVETOSHOOTPOSETWO_SHOOTPOSETWO,
         DRIVE_SHOOTPOSETWO_TURNPOSETWO,
-        DRIVE_TURNPOSETWO_PICKUPBALLSFLOWERTWO,
+        DRIVE_TURNPOSETWO_MOVETOFLOWERTWO,
+        DRIVE_MOVETOFLOWERTWO_PICKUPBALLSFLOWERTWO,
         DRIVE_PICKUPBALLSFLOWERTWO_TURNPOSETWO,
         DRIVE_TURNPOSETWO_SHOOTPOSETWO,
 
@@ -195,7 +199,8 @@ public class RedPedropath extends OpMode {
         final Path driveTurnPosStartMoveToShootPoseTwo;
         final Path driveMoveToShootPoseTwoShootPoseTwo;
         final Path driveShootPoseTwoTurnPosTwo;
-        final Path driveTurnPosTwoPickUpBallsFlowerTwo;
+        final Path driveTurnPosTwoMoveToFlowerTwo;
+        final Path driveMoveToFlowerTwoPickUpBallsFlowerTwo;
         final Path drivePickUpBallsFlowerTwoTurnPoseTwo;
         final Path driveTurnPoseTwoShootPoseTwo;
         final Path driveShootPoseTwoTurnPoseFour;
@@ -237,8 +242,11 @@ public class RedPedropath extends OpMode {
             driveShootPoseTwoTurnPosTwo =
                     makePath(shootPoseTwo, turnPoseTwo);
 
-            driveTurnPosTwoPickUpBallsFlowerTwo =
-                    makePath(turnPoseTwo, pickUpBallsFlowerTwo);
+            driveTurnPosTwoMoveToFlowerTwo =
+                    makePath(turnPoseTwo, moveToFlowerTwo);
+
+            driveMoveToFlowerTwoPickUpBallsFlowerTwo =
+                    makePath(moveToFlowerTwo, pickUpBallsFlowerTwo);
 
             drivePickUpBallsFlowerTwoTurnPoseTwo =
                     makePath(pickUpBallsFlowerTwo, turnPoseTwo);
@@ -318,10 +326,10 @@ public class RedPedropath extends OpMode {
         turret.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
         turret.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
 
-        limelight = hardwareMap.get(Limelight3A.class, "limelight");
+        /*limelight = hardwareMap.get(Limelight3A.class, "limelight");
         limelight.pipelineSwitch(APRILTAG_PIPELINE);
         limelight.setPollRateHz(100);
-        limelight.start();
+        limelight.start();*/
 
         paths = new AutoPaths();
 
@@ -479,19 +487,21 @@ public class RedPedropath extends OpMode {
     // =====================================================
     // LIMELIGHT FUNCTIONS
     // =====================================================
-    private boolean isClusterTag(int id) {
+
+    /*private boolean isClusterTag(int id) {
         for (int tag : CLUSTER_IDS) {
             if (tag == id) {
                 return true;
             }
         }
         return false;
-    }
+    }*/
 
     // =====================================================
     // LIMELIGHT AIMING FUNCTION
     // =====================================================
-    private boolean aimTurretAtTags() {
+
+    /*private boolean aimTurretAtTags() {
 
         LLResult result = limelight.getLatestResult();
 
@@ -546,7 +556,7 @@ public class RedPedropath extends OpMode {
         telemetry.addData("Turret Power", power);
 
         return false;
-    }
+    }*/
 
     // =====================================================
     // AUTONOMOUS STATE MACHINE
@@ -660,8 +670,6 @@ public class RedPedropath extends OpMode {
             case SHOOT_SEQUENCE_TWO:
                 flower.setPosition(FLOWER_UP);
 
-            if(aimTurretAtTags()){
-
                 if (runBoosterForThreeSeconds()) {
 
                     if (route2Used && limelightLostAfterSecondShoot) {
@@ -683,7 +691,7 @@ public class RedPedropath extends OpMode {
                         );
                     }
                 }
-            }
+
                 break;
 
             case DRIVE_SHOOTPOSETWO_TURNPOSETWO:
@@ -692,16 +700,26 @@ public class RedPedropath extends OpMode {
                 if (followPath(paths.driveShootPoseTwoTurnPosTwo)) {
 
                     setPathState(
-                            PathState.DRIVE_TURNPOSETWO_PICKUPBALLSFLOWERTWO
+                            PathState.DRIVE_TURNPOSETWO_MOVETOFLOWERTWO
                     );
                 }
 
                 break;
 
-            case DRIVE_TURNPOSETWO_PICKUPBALLSFLOWERTWO:
+                    case DRIVE_TURNPOSETWO_MOVETOFLOWERTWO:
                 flower.setPosition(FLOWER_DOWN);
 
-                if (followPath(paths.driveTurnPosTwoPickUpBallsFlowerTwo)) {
+                if (followPath(paths.driveTurnPosTwoMoveToFlowerTwo)) {
+
+                    setPathState(PathState.DRIVE_MOVETOFLOWERTWO_PICKUPBALLSFLOWERTWO);
+                }
+
+                break;
+
+            case DRIVE_MOVETOFLOWERTWO_PICKUPBALLSFLOWERTWO:
+                flower.setPosition(FLOWER_DOWN);
+
+                if (followPath(paths.driveMoveToFlowerTwoPickUpBallsFlowerTwo)) {
 
                     if (runIntakeForThreeSeconds()) {
 
@@ -739,14 +757,12 @@ public class RedPedropath extends OpMode {
             case SHOOT_SEQUENCE_THREE:
                 flower.setPosition(FLOWER_UP);
 
-            if(aimTurretAtTags()) {
                 if (runBoosterForThreeSeconds()) {
 
                     setPathState(
                             PathState.DRIVE_SHOOTPOSETWO_TURNPOSEFOUR
                     );
                 }
-            }
 
                 break;
 

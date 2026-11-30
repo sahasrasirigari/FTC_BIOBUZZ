@@ -12,9 +12,16 @@ import com.qualcomm.robotcore.hardware.PIDFCoefficients;
 import com.qualcomm.robotcore.util.ElapsedTime;
 import com.qualcomm.robotcore.hardware.Servo;
 import static com.pedropathing.api.Paths.line;
-import com.qualcomm.hardware.limelightvision.LLResult;
+import static com.pedropathing.api.Paths.curve;
+/*import com.qualcomm.hardware.limelightvision.LLResult;
 import com.qualcomm.hardware.limelightvision.LLResultTypes;
-import com.qualcomm.hardware.limelightvision.Limelight3A;
+import com.qualcomm.hardware.limelightvision.Limelight3A;*/
+
+import org.firstinspires.ftc.robotcore.external.hardware.camera.WebcamName;
+import org.firstinspires.ftc.vision.VisionPortal;
+import org.firstinspires.ftc.vision.apriltag.AprilTagDetection;
+import org.firstinspires.ftc.vision.apriltag.AprilTagProcessor;
+import org.firstinspires.ftc.vision.apriltag.AprilTagClusterDetection;
 
 import java.util.List;
 
@@ -31,7 +38,7 @@ public class Pedropath extends OpMode {
     private DcMotorEx flywheel;
     private DcMotorEx booster;
     private DcMotor turret;
-    private Limelight3A limelight;
+    //  private Limelight3A limelight;
 
     //===================================================================================
     private Servo flower;
@@ -46,7 +53,7 @@ public class Pedropath extends OpMode {
     private static final double FLYWHEEL_TARGET_TPS =
             FLYWHEEL_TARGET_RPM * FLYWHEEL_TICKS_PER_REV / 60.0;
     //==============================
-    private static final double FLYWHEEL_P = 100.0;
+    private static final double FLYWHEEL_P = 170.0;
     private static final double FLYWHEEL_I = 0.0;
     private static final double FLYWHEEL_D = 0.0;
     private static final double FLYWHEEL_F = 12.7;
@@ -59,7 +66,7 @@ public class Pedropath extends OpMode {
     private static final double TURRET_ANGLE_SIGN = 1.0;
     private boolean turretWasMoving = false;
     //===================================================================================
-    private static final int APRILTAG_PIPELINE = 0;
+    /*private static final int APRILTAG_PIPELINE = 0;
 
     private static final int[] CLUSTER_IDS = {30, 31, 32, 33, 34, 35, 36, 37};
 
@@ -67,7 +74,10 @@ public class Pedropath extends OpMode {
     private static final double LIMELIGHT_MIN_POWER = 0.12;
     private static final double LIMELIGHT_MAX_POWER = 0.4;
 
-    private static final double AIM_TOLERANCE_DEG = 1.0;
+    private static final double AIM_TOLERANCE_DEG = 1.0;*/
+    private WebcamName webcam;
+    private VisionPortal visionPortal;
+    private AprilTagProcessor aprilTag;
     //===================================================================================
     private double intakeVelocity = -0.8;
     private int ballsShot = 0;
@@ -91,25 +101,31 @@ public class Pedropath extends OpMode {
             p.of(83.2087, 133.3977, 4.71);
 
     private final Pose turnPosStart =
-            p.of(119.4736, 94.1044, 0.0);
+            p.of(119.4736, 96.1044, 0.0);
 
     private final Pose pickUpBallsFlower =
-            p.of(128.6165, 94.2424, 0.0);
+            p.of(129.0, 95.1044, 0.0);
 
     private final Pose moveToShootPoseTwo =
-            p.of(119.8529, 94.1409, 0.0);
+            p.of(119.4736, 34.5, 0.0);
+
+    private final Pose moveToShootPoseTwoControl =
+            p.of(97.93,45.69,0);
 
     private final Pose shootPoseTwo =
-            p.of(80.7766, 7.2757, 1.57);
+            p.of(78.7766, 7.84, 1.57);
 
     private final Pose turnPoseTwo =
-            p.of(94.9780, 19.6620, 4.71);
+            p.of(95.114, 23.557, 4.71);
+
+    private final Pose moveToFlowerTwo =
+            p.of(95.114, 14.84,4.71); //stop before going into flower two
 
     private final Pose pickUpBallsFlowerTwo =
-            p.of(94.6283, 11.1994, 4.71);
+            p.of(95.114, 10.84, 4.71); //check these coordinates
 
     private final Pose turnPoseFour =
-            p.of(94.9650, 21.5902, 4.71);
+            p.of(127.75, 28.75, 4.71); //check these coordinates
 
     /*private final Pose loadingZonePose =
             p.of(-111.11, -68.79, 1.64);
@@ -125,11 +141,12 @@ public class Pedropath extends OpMode {
     // =====================================================
     // ALTERNATE LIMELIGHT POSITIONS
     // =====================================================
+
     private final Pose turnPoseLoading =
-            p.of(80.5344, 7.0010, 1.57);
+            p.of(-81.23, -125.11, 0.08);
 
     private final Pose startShootPose =
-            p.of(130.7638, 34.6219, 0.0);
+            p.of(-114, -114, 0.08);
 
     // =====================================================
     // STATE MACHINE
@@ -149,7 +166,8 @@ public class Pedropath extends OpMode {
         DRIVE_TURNPOSSTART_MOVETOSHOOTPOSETWO,
         DRIVE_MOVETOSHOOTPOSETWO_SHOOTPOSETWO,
         DRIVE_SHOOTPOSETWO_TURNPOSETWO,
-        DRIVE_TURNPOSETWO_PICKUPBALLSFLOWERTWO,
+        DRIVE_TURNPOSETWO_MOVETOFLOWERTWO,
+        DRIVE_MOVETOFLOWERTWO_PICKUPBALLSFLOWERTWO,
         DRIVE_PICKUPBALLSFLOWERTWO_TURNPOSETWO,
         DRIVE_TURNPOSETWO_SHOOTPOSETWO,
 
@@ -180,6 +198,10 @@ public class Pedropath extends OpMode {
         return line(start, end)
                 .linear(start.heading(), end.heading());
     }
+    private Path makeCurvePath(Pose start, Pose control, Pose end) {
+        return curve(start, control, end)
+                .linear(start.heading(), end.heading());
+    }
 
     // =====================================================
     // AUTONOMOUS PATHS
@@ -194,7 +216,8 @@ public class Pedropath extends OpMode {
         final Path driveTurnPosStartMoveToShootPoseTwo;
         final Path driveMoveToShootPoseTwoShootPoseTwo;
         final Path driveShootPoseTwoTurnPosTwo;
-        final Path driveTurnPosTwoPickUpBallsFlowerTwo;
+        final Path driveTurnPosTwoMoveToFlowerTwo;
+        final Path driveMoveToFlowerTwoPickUpBallsFlowerTwo;
         final Path drivePickUpBallsFlowerTwoTurnPoseTwo;
         final Path driveTurnPoseTwoShootPoseTwo;
         final Path driveShootPoseTwoTurnPoseFour;
@@ -231,13 +254,16 @@ public class Pedropath extends OpMode {
                     makePath(turnPosStart, moveToShootPoseTwo);
 
             driveMoveToShootPoseTwoShootPoseTwo =
-                    makePath(moveToShootPoseTwo, shootPoseTwo);
+                    makeCurvePath(moveToShootPoseTwo, moveToShootPoseTwoControl, shootPoseTwo);
 
             driveShootPoseTwoTurnPosTwo =
                     makePath(shootPoseTwo, turnPoseTwo);
 
-            driveTurnPosTwoPickUpBallsFlowerTwo =
-                    makePath(turnPoseTwo, pickUpBallsFlowerTwo);
+            driveTurnPosTwoMoveToFlowerTwo =
+                    makePath(turnPoseTwo, moveToFlowerTwo);
+
+            driveMoveToFlowerTwoPickUpBallsFlowerTwo =
+                    makePath(moveToFlowerTwo, pickUpBallsFlowerTwo);
 
             drivePickUpBallsFlowerTwoTurnPoseTwo =
                     makePath(pickUpBallsFlowerTwo, turnPoseTwo);
@@ -317,10 +343,23 @@ public class Pedropath extends OpMode {
         turret.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
         turret.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
 
-        limelight = hardwareMap.get(Limelight3A.class, "limelight");
+        /*limelight = hardwareMap.get(Limelight3A.class, "limelight");
         limelight.pipelineSwitch(APRILTAG_PIPELINE);
         limelight.setPollRateHz(100);
-        limelight.start();
+        limelight.start();*/
+        webcam = hardwareMap.get(WebcamName.class, "Webcam 1");
+        aprilTag = new AprilTagProcessor.Builder()
+                .build();
+
+        visionPortal = new VisionPortal.Builder()
+                .setCamera(
+                        hardwareMap.get(
+                                WebcamName.class,
+                                "Webcam 1"
+                        )
+                )
+                .addProcessor(aprilTag)
+                .build();
 
         paths = new AutoPaths();
 
@@ -361,6 +400,8 @@ public class Pedropath extends OpMode {
 
         intake.setPower(-1.0);
         flywheel.setVelocity(FLYWHEEL_TARGET_TPS);
+        List<AprilTagDetection> detections =
+                aprilTag.getDetections();
 
         if (follower == null || paths == null) {
             return;}
@@ -433,7 +474,7 @@ public class Pedropath extends OpMode {
 
         intake.setPower(-1.0);
 
-        if (shootTimer.seconds() >= 3.0) {
+        if (shootTimer.seconds() >= 1.5) {
             shootTimerStarted = false;
             return true;
         }
@@ -454,7 +495,7 @@ public class Pedropath extends OpMode {
 
         booster.setPower(1.0);
 
-        if (shootTimer.seconds() >= 3.0) {
+        if (shootTimer.seconds() >= 4.0) {
             booster.setPower(0);
             shootTimerStarted = false;
             return true;
@@ -462,6 +503,54 @@ public class Pedropath extends OpMode {
 
         return false;
     }
+
+        // =====================================================
+        // WEBCAM STATUS
+        // =====================================================
+        private boolean aimTurretAtAprilTags() {
+
+            List<AprilTagDetection> detections =
+                    aprilTag.getDetections();
+
+            if (detections.isEmpty()) {
+
+                turret.setPower(0);
+                return false;
+            }
+
+            AprilTagDetection bestTag = detections.get(0);
+
+            if (bestTag.ftcPose == null) {
+
+                turret.setPower(0);
+                return false;
+            }
+
+            double error =
+                    bestTag.ftcPose.bearing;
+
+            telemetry.addData(
+                    "Bearing",
+                    error);
+
+            if (Math.abs(error) < 2.0) {
+
+                turret.setPower(0);
+                return true;
+            }
+
+            turret.setPower(
+                    Math.max(
+                            -0.3,
+                            Math.min(
+                                    0.3,
+                                    error * 0.015
+                            )
+                    )
+            );
+
+            return false;
+        }
 
     // =====================================================
     // LIMELIGHT STATUS
@@ -478,19 +567,21 @@ public class Pedropath extends OpMode {
     // =====================================================
     // LIMELIGHT FUNCTIONS
     // =====================================================
-    private boolean isClusterTag(int id) {
+
+    /*private boolean isClusterTag(int id) {
         for (int tag : CLUSTER_IDS) {
             if (tag == id) {
                 return true;
             }
         }
         return false;
-    }
+    }*/
 
     // =====================================================
     // LIMELIGHT AIMING FUNCTION
     // =====================================================
-    private boolean aimTurretAtTags() {
+
+    /*private boolean aimTurretAtTags() {
 
         LLResult result = limelight.getLatestResult();
 
@@ -545,7 +636,7 @@ public class Pedropath extends OpMode {
         telemetry.addData("Turret Power", power);
 
         return false;
-    }
+    }*/
 
     // =====================================================
     // AUTONOMOUS STATE MACHINE
@@ -558,37 +649,36 @@ public class Pedropath extends OpMode {
             case SHOOT_SEQUENCE_ONE:
 
                 flower.setPosition(FLOWER_UP);
-
-                if (!shootTimerStarted) {
-                    shootTimer.reset();
-                    shootTimerStarted = true;
-                }
-
-                if (shootTimer.seconds() >= 1.0) {
-                    booster.setPower(1.0);
-                }
-
-                if (shootTimer.seconds() >= 4.0) {
-
-                    shootTimerStarted = false;
-
-                    if (limelightLostAfterFirstShoot) {
-
-                        route2Used = false;
-
-                        setPathState(
-                                PathState.DRIVE_STARTPOS_TURNPOSSTART
-                        );
-
-                    } else {
-
-                        route2Used = true;
-
-                        setPathState(
-                                PathState.DRIVE_STARTPOS_TURNPOSELOADING
-                        );
+                    if (!shootTimerStarted) {
+                        shootTimer.reset();
+                        shootTimerStarted = true;
                     }
-                }
+
+                    if (shootTimer.seconds() >= 1.0) {
+                        booster.setPower(1.0);
+                    }
+
+                    if (shootTimer.seconds() >= 4.0) {
+
+                        shootTimerStarted = false;
+
+                        if (limelightLostAfterFirstShoot) {
+
+                            route2Used = false;
+
+                            setPathState(
+                                    PathState.DRIVE_STARTPOS_TURNPOSSTART
+                            );
+
+                        } else {
+
+                            route2Used = true;
+
+                            setPathState(
+                                    PathState.DRIVE_STARTPOS_TURNPOSELOADING
+                            );
+                        }
+                    }
 
                 break;
 
@@ -659,8 +749,6 @@ public class Pedropath extends OpMode {
             case SHOOT_SEQUENCE_TWO:
                 flower.setPosition(FLOWER_UP);
 
-                if(aimTurretAtTags()){
-
                     if (runBoosterForThreeSeconds()) {
 
                         if (route2Used && limelightLostAfterSecondShoot) {
@@ -682,7 +770,7 @@ public class Pedropath extends OpMode {
                             );
                         }
                     }
-                }
+
                 break;
 
             case DRIVE_SHOOTPOSETWO_TURNPOSETWO:
@@ -691,16 +779,26 @@ public class Pedropath extends OpMode {
                 if (followPath(paths.driveShootPoseTwoTurnPosTwo)) {
 
                     setPathState(
-                            PathState.DRIVE_TURNPOSETWO_PICKUPBALLSFLOWERTWO
+                            PathState.DRIVE_TURNPOSETWO_MOVETOFLOWERTWO
                     );
                 }
 
                 break;
 
-            case DRIVE_TURNPOSETWO_PICKUPBALLSFLOWERTWO:
+            case DRIVE_TURNPOSETWO_MOVETOFLOWERTWO:
                 flower.setPosition(FLOWER_DOWN);
 
-                if (followPath(paths.driveTurnPosTwoPickUpBallsFlowerTwo)) {
+                if (followPath(paths.driveTurnPosTwoMoveToFlowerTwo)) {
+
+                    setPathState(PathState.DRIVE_MOVETOFLOWERTWO_PICKUPBALLSFLOWERTWO);
+                }
+
+                break;
+
+            case DRIVE_MOVETOFLOWERTWO_PICKUPBALLSFLOWERTWO:
+                flower.setPosition(FLOWER_DOWN);
+
+                if (followPath(paths.driveMoveToFlowerTwoPickUpBallsFlowerTwo)) {
 
                     if (runIntakeForThreeSeconds()) {
 
@@ -738,14 +836,12 @@ public class Pedropath extends OpMode {
             case SHOOT_SEQUENCE_THREE:
                 flower.setPosition(FLOWER_UP);
 
-                if(aimTurretAtTags()) {
                     if (runBoosterForThreeSeconds()) {
 
                         setPathState(
                                 PathState.DRIVE_SHOOTPOSETWO_TURNPOSEFOUR
                         );
                     }
-                }
 
                 break;
 
