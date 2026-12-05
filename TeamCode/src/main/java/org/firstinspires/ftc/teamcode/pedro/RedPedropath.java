@@ -97,7 +97,7 @@ public class RedPedropath extends OpMode {
             p.of(8.65, 45.50, 3.14); //check these coordinates
 
     private final Pose moveToShootPoseTwo =
-            p.of(26.97,106.33,3.14);
+            p.of(26.97,106.33,3.14); //ADD CONTROL POINT HERE
 
     private final Pose shootPoseTwo =
             p.of(54.00, 136.06, 4.7);
@@ -106,13 +106,13 @@ public class RedPedropath extends OpMode {
             p.of(40.50, 117.95, 1.57);
 
     private final Pose moveToFlowerTwo =
-            p.of(40.50, 123.48,1.57); //stop before going into flower two
+            p.of(40.50, 123.48,1.57);
 
     private final Pose pickUpBallsFlowerTwo =
-            p.of(42.50, 129, 1.57); //check these coordinates
+            p.of(42.50, 129, 1.57);
 
     private final Pose turnPoseFour =
-            p.of(7.00, 115.91, 1.57); //check these coordinates
+            p.of(7.00, 115.91, 1.57);
 
     /*private final Pose loadingZonePose =
             p.of(-111.11, -68.79, 1.64);
